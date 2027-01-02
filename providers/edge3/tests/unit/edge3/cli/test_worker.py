@@ -956,7 +956,6 @@ class TestEdgeWorker:
             autospec=True,
             return_value=WorkerSetStateReturn(state=EdgeWorkerState.TERMINATING, queues=None),
         )
-        mocker.patch.object(worker_with_job, "interruptible_sleep", autospec=True, side_effect=_yield_control)
         worker_with_job._force_shutdown = True
         worker_with_job._start_draining()
         await wait_for(worker_with_job.loop(), timeout=5)
@@ -1114,13 +1113,14 @@ class TestEdgeWorker:
         )
         logs = mocker.patch("airflow.providers.edge3.cli.worker.logs_push", autospec=True)
         state = mocker.patch("airflow.providers.edge3.cli.worker.jobs_set_state", autospec=True)
+        interruptible_sleep = worker_with_job.interruptible_sleep
 
         async def shut_down_once():
             if not worker_with_job._force_shutdown:
                 worker_with_job.shutdown_handler()
                 if in_backoff:
                     worker_with_job._next_api_attempt_at = float("inf")
-            await sleep(0)
+            await interruptible_sleep()
 
         mocker.patch.object(worker_with_job, "interruptible_sleep", autospec=True, side_effect=shut_down_once)
         await wait_for(worker_with_job.loop(), timeout=5)
